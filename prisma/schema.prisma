@@ -1,0 +1,122 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ENUMs สำหรับจัดการสถานะต่างๆ
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum ApplicationPhase {
+  PHASE_ONE_EXAM
+  PHASE_TWO_ENROLLMENT
+}
+
+enum ApplicationStatus {
+  // Phase 1 Statuses
+  PENDING_REVIEW     // รอตรวจสอบ (Initial status for Phase 1)
+  INCOMPLETE         // เอกสารไม่ครบ (Phase 1)
+  NOT_PROCESSED      // ไม่ดำเนินการ (Phase 1)
+
+  // Phase 2 Statuses
+  PHASE_TWO_ELIGIBLE // ผ่านเข้ารอบ (ตัวจริง/สำรอง) - Initial status after Excel import
+  PHASE_TWO_CONFIRMED // ยืนยันสิทธิ์
+  PHASE_TWO_WAIVED    // สละสิทธิ์
+  PHASE_TWO_PENDING_DOCUMENTS // ยืนยันสิทธิ์แล้ว แต่รออัปโหลด/ตรวจสอบเอกสาร
+  PHASE_TWO_DOCUMENTS_INCOMPLETE // เอกสารไม่ครบในเฟส 2
+  PHASE_TWO_WAITING_LIST // รอเรียก (สำรอง)
+}
+
+enum EnrollmentType {
+  MAIN_ROUND
+  RESERVE_ROUND
+}
+
+enum DocumentType {
+  // Phase 1 Documents
+  EXAM_CONFIRMATION
+  PAYMENT_SLIP
+
+  // Phase 2 Documents
+  CONFIRMATION_OF_RIGHTS // หนังสือยืนยันสิทธิ
+  ENROLLMENT_FORM      // ใบมอบตัว
+  TRANSCRIPT           // ใบรับรองผลการเรียน
+  PHOTO                // รูปถ่าย
+}
+
+enum DocumentVerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Model สำหรับผู้ใช้งาน (ทั้งนักเรียนและแอดมิน)
+model User {
+  id               String    @id @default(cuid())
+  nationalId       String    @unique // เลขบัตรประชาชน 13 หลัก
+  email            String    @unique
+  password         String
+  role             Role      @default(STUDENT)
+  prefix           String
+  firstName        String
+  middleName       String?
+  lastName         String
+  birthDate        DateTime
+  laserCode        String?   // รหัสหลังบัตร
+  schoolProvince   String
+  schoolName       String
+  gpaOverall       Float
+  gpaMath          Float
+  gpaScience       Float
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  application Application?
+}
+
+// Model สำหรับการสมัครในแต่ละเฟส
+model Application {
+  id               String             @id @default(cuid())
+  userId           String             @unique
+  user             User               @relation(fields: [userId], references: [id])
+  phase            ApplicationPhase   @default(PHASE_ONE_EXAM)
+  status           ApplicationStatus  @default(PENDING_REVIEW)
+  enrollmentType   EnrollmentType?    // New field to distinguish main/reserve round
+  examRoom         String?            // ห้องสอบ
+  seatNumber       String?            // เลขที่นั่งสอบ
+  
+  // ข้อมูลสำหรับแจ้งเตือนเอกสารที่ไม่ครบ
+  missingDocuments String[]
+
+  documents        Document[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+}
+
+// Model สำหรับเก็บข้อมูลไฟล์ที่อัปโหลด
+model Document {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id])
+  fileName      String
+  fileUrl       String
+  documentType  DocumentType // Use the enum
+  uploadedAt    DateTime    @default(now())
+  verificationStatus DocumentVerificationStatus @default(PENDING) // New field for admin verification
+  rejectionReason String? // New field for rejection reason
+
+  // เพิ่ม unique constraint เพื่อให้แน่ใจว่าเอกสารประเภทเดียวกันจะไม่ซ้ำในใบสมัครเดียว
+  @@unique([applicationId, documentType])
+}

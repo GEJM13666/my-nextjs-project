@@ -1,3 +1,44 @@
+
+"prisma": {
+    "seed": "npx tsc prisma/seed.ts --outDir prisma/dist --module commonjs --target ES2020 && node prisma/dist/seed.js"
+  },
+
+npx prisma db seed 
+
+
+
+
+
+
+
+
+ตอนที่ 1: เข้าไปใน Container
+รันคำสั่งเดิมเพื่อเข้าไปทำงานใน container ครับ:
+Bash
+
+docker exec -it nextjs-app /bin/sh
+ขั้นตอนที่ 2: "แปล" ไฟล์ Seed ด้วยคำสั่งที่ถูกต้อง (คำสั่งใหม่)
+เมื่อเข้ามาใน container แล้ว ให้รันคำสั่งใหม่นี้ครับ:
+Bash
+
+npx tsc prisma/seed.ts --outDir prisma/dist --module commonjs --target ES2020
+    • การเปลี่ยนแปลงสำคัญ: เราได้เพิ่ม --target ES2020 เข้าไป
+ขั้นตอนที่ 3: "รัน" ไฟล์ JavaScript ที่แปลเสร็จแล้ว
+รันคำสั่งเดิมเพื่อ execute ไฟล์ที่แปลเสร็จแล้ว:
+Bash
+
+node prisma/dist/seed.js
+
+
+
+
+
+
+
+
+
+
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
